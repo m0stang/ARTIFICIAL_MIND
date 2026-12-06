@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Private runtime data
+data/
+database/*.db
+database/*.db-*
+database/*.sqlite*
+*.log
+
+# Private persona configuration
+persona/data/
+
+# Backups and temporary files
+backups/
+*.bak
+*.pre_*
+*.before_*
+*.tmp
+
+# Model files and credentials
+*.gguf
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.DS_Store
+.vscode/
+.idea/
+
+*.bak*

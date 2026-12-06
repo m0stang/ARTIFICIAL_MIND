@@ -1,0 +1,30 @@
+project:
+  name: ARTIFICIAL_MIND
+  version: 1.0
+
+system:
+  language: ar
+  timezone: Asia/Kuwait
+  debug: true
+
+persona:
+  enabled: true
+  data_path: persona/data
+
+emotions:
+  enabled: true
+
+memory:
+  enabled: true
+  database: database/artificial_mind.db
+
+cognition:
+  enabled: true
+
+behavior:
+  enabled: true
+
+llm:
+  enabled: false
+  provider: llama.cpp
+  model_path: ""
