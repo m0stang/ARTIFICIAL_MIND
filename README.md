@@ -50,3 +50,4 @@ Developed and tested in Android Termux.
 
 ## License
 No license has been selected yet.
+# ARTIFICIAL_MIND
