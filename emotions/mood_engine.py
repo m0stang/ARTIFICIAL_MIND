@@ -64,6 +64,49 @@ class MoodEngine:
     def get(self, dimension):
         return self.mood.get(dimension)
 
+    def export_state(self):
+        return {
+            "mood": deepcopy(self.mood),
+            "baseline_mood": deepcopy(self.baseline_mood),
+            "last_updated": self.last_updated
+        }
+
+    def restore_state(self, data):
+        if not isinstance(data, dict):
+            raise ValueError("Invalid mood state")
+
+        mood = data.get("mood")
+        baseline = data.get("baseline_mood")
+        timestamp = data.get("last_updated")
+
+        if not isinstance(mood, dict) or not isinstance(baseline, dict):
+            raise ValueError("Invalid mood dictionaries")
+
+        if set(mood) != set(self.mood):
+            raise ValueError("Mood dimensions do not match")
+
+        if set(baseline) != set(self.baseline_mood):
+            raise ValueError("Baseline dimensions do not match")
+
+        for values in (mood, baseline):
+            for name, value in values.items():
+                if (
+                    not isinstance(value, (int, float))
+                    or isinstance(value, bool)
+                    or not 0 <= value <= 100
+                ):
+                    raise ValueError(f"Invalid mood value: {name}")
+
+        if not isinstance(timestamp, str):
+            raise ValueError("Invalid mood timestamp")
+
+        from datetime import datetime
+        datetime.fromisoformat(timestamp)
+
+        self.mood = deepcopy(mood)
+        self.baseline_mood = deepcopy(baseline)
+        self.last_updated = timestamp
+
     def get_all(self):
         return {
             "mood": deepcopy(self.mood),

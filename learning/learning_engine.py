@@ -131,7 +131,9 @@ class LearningEngine:
 
         return weighted_score / total_weight
 
-    def recommend_behavior(self, event, baseline_behavior):
+    def recommend_behavior(
+        self, event, baseline_behavior, event_id=None
+    ):
         if not isinstance(event, dict):
             raise TypeError("Event must be a dictionary")
 
@@ -274,34 +276,70 @@ class LearningEngine:
             "Alternative behavior has stronger reliable outcomes"
         )
 
-        event_key = self._event_key(event)
+        if event_id is not None:
+            if not isinstance(event_id, str) or not event_id.strip():
+                raise ValueError("Invalid event ID")
+            event_key = f"event:{event_id}"
+            result["event_id"] = event_id
+        else:
+            event_key = self._event_key(event)
+
         result["event_key"] = event_key
 
-        duplicate = any(
-            item.get("event_key") == event_key
-            and item.get("baseline_behavior") == baseline_behavior
-            and item.get("recommended_behavior") == best["behavior"]
-            and item.get("improvement") == result["improvement"]
-            for item in self.history
-        )
+        if event_id is not None:
+            duplicate = any(
+                item.get("event_id") == event_id
+                for item in self.history
+            )
+        else:
+            duplicate = any(
+                item.get("event_key") == event_key
+                and item.get("baseline_behavior") == baseline_behavior
+                and item.get("recommended_behavior") == best["behavior"]
+                and item.get("improvement") == result["improvement"]
+                for item in self.history
+            )
 
         if duplicate:
             result["reason"] = "Duplicate learning decision suppressed"
             return result
 
         result["learning_recorded"] = True
-        self.history.append(deepcopy(result))
 
-        remember = getattr(self.memory, "remember", None)
+        context = {"event": event}
+        if event_id is not None:
+            context["event_id"] = event_id
 
-        if callable(remember):
-            remember(
+        if event_id is not None:
+            remember_once = getattr(self.memory, "remember_once", None)
+            if not callable(remember_once):
+                raise RuntimeError(
+                    "Memory engine does not support idempotent learning storage"
+                )
+
+            _, inserted = remember_once(
                 memory_type="learning",
                 content=result,
-                context={"event": event},
-                importance=70
+                context=context,
+                importance=70,
+                idempotency_key=f"learning:{event_id}"
             )
 
+            if not inserted:
+                result["learning_recorded"] = False
+                result["reason"] = "Duplicate learning decision suppressed"
+                return result
+        else:
+            remember = getattr(self.memory, "remember", None)
+            if callable(remember):
+                remember(
+                    memory_type="learning",
+                    content=result,
+                    context=context,
+                    importance=70
+                )
+
+        self.history.append(deepcopy(result))
         return result
 
     def get_history(self):

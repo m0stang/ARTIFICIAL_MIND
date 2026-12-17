@@ -1,53 +1,62 @@
 # ARTIFICIAL_MIND
 
-**Human-like Stimulus Architecture**
+An experimental human-like stimulus and persona architecture,
+designed to run locally on Android using Termux.
 
-An experimental Python-based artificial mind architecture integrating persona, emotions, cognition, memory, learning, and behavioral response.
+## Overview
 
-## Core Modules
+ARTIFICIAL_MIND is a modular Python project that explores:
+
 - Persona and identity management
-- Emotion and mood processing
-- Stimulus and event processing
-- Cognition: perception, attention, reasoning, appraisal, decisions, knowledge, and goals
-- Memory, retrieval, and feedback
-- Learning and skill development
-- Behavior and communication
-- Local LLM integration through llama.cpp
+- Emotional state and mood simulation
+- Stimulus processing
+- Event-driven cognitive workflows
+- Memory storage and retrieval
+- Feedback-based learning
+- Skill development
+- Optional local LLM integration
 
 ## Design Principles
-- Preserve core persona identity.
-- Protect core values, beliefs, motivations, and personality traits from automatic modification.
-- Allow learning to improve skills and adaptive strategies without silently changing the core persona.
 
-## Project Status
-Under active development and integration. This is an experimental architecture, not a production-ready autonomous AI system.
+The architecture separates core persona identity from adaptive learning.
 
-## Requirements
+Learning may improve skills and adaptive strategies, but must not
+modify core identity, values, beliefs, motivations, or personality
+without explicit creator authorization.
+
+## Environment
+
+- Android with Termux
 - Python 3.14+
 - PyYAML
-- Optional: llama.cpp server for local language-model generation.
+- Optional local llama.cpp server for LLM integration
 
-Install dependencies:
+## Installation
+
 ```bash
-python -m pip install -r requirements.txt
+git clone https://github.com/m0stang/ARTIFICIAL_MIND.git
+cd ARTIFICIAL_MIND
+
+python -m venv venv
+source venv/bin/activate
+
+pip install -r requirements.txt
 ```
 
 ## Configuration
-Review config.yaml before running. Private persona data, runtime databases, model files, and local environment files are excluded from this repository.
 
-## Running
-```bash
-python main.py
-```
+Review `config.yaml` before running the project.
 
-## Tests
-```bash
-python -m unittest discover -v
-```
+Configure your local model separately if you want to enable
+llama.cpp integration.
 
-## Platform
-Developed and tested in Android Termux.
+Model files and private runtime data are not included in this repository.
+
+## Project Status
+
+Experimental research and development project.
+Not intended to be a production-ready autonomous AI system.
 
 ## License
+
 No license has been selected yet.
-# ARTIFICIAL_MIND

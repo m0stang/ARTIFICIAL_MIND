@@ -1,3 +1,5 @@
+import threading
+
 from core.state_manager import StateManager
 from persona.loader import PersonaLoader
 from persona.persona_state import PersonaState
@@ -53,52 +55,172 @@ class MindController:
         self.skill_development = SkillDevelopmentEngine(self.memory)
 
         self.triggers = TriggerEngine()
-        self.triggers.register("mind_event", self._handle_mind_event)
-
-        self.running = False
-        self.reconnection_active = False
-
-
-    def _handle_mind_event(self, payload):
-        return self.process_event(**payload)
-
-    def submit_trigger_event(self, **event_data):
-        if not self.running:
-            raise RuntimeError("Mind is not running")
-
-        return self.triggers.submit_event(
-            event_type="mind_event",
-            payload=event_data,
-            conversation_id="mind",
-            priority=5
+        self.triggers.register(
+            "mind_event", self._handle_mind_event,
+            pass_event_id=True
         )
 
-    def process_trigger_queue(self):
-        if not self.running:
-            raise RuntimeError("Mind is not running")
+        self.running = False
+        self._closed = False
+        self.reconnection_active = False
+        self._mind_state_lock = threading.RLock()
+        self._state_transaction_depth = 0
 
-        return self.triggers.process_next()
+
+    def _handle_mind_event(self, payload, event_id=None):
+        return self.process_event(**payload, event_id=event_id)
+
+    def submit_trigger_event(self, **event_data):
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+
+            if "event_id" in event_data:
+                raise ValueError(
+                    "event_id is reserved for TriggerEngine"
+                )
+
+            return self.triggers.submit_event(
+                event_type="mind_event",
+                payload=event_data,
+                conversation_id="mind",
+                priority=5
+            )
+
+    def process_trigger_queue(self):
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+
+            return self.triggers.process_next()
+
+    def _export_runtime_state(self):
+        return {
+            "version": 1,
+            "emotions": self.emotions.export_state(),
+            "mood": self.mood.export_state(),
+            "stimulus": self.stimulus.export_state(),
+            "reconnection_active": self.reconnection_active
+        }
+
+    def _restore_runtime_snapshot(self, snapshot):
+        if not isinstance(snapshot, dict):
+            raise ValueError("Invalid mind snapshot")
+
+        if snapshot.get("version") != 1:
+            raise ValueError("Unsupported mind snapshot version")
+
+        reconnection_active = snapshot.get("reconnection_active")
+        if not isinstance(reconnection_active, bool):
+            raise ValueError("Invalid reconnection_active state")
+
+        # Validate all components before changing the live state.
+        from emotions.emotion_state import EmotionState
+        from emotions.emotion_engine import EmotionEngine
+        from emotions.mood_engine import MoodEngine
+        from emotions.stimulus_engine import StimulusEngine
+
+        staged_emotions = EmotionEngine()
+        staged_mood = MoodEngine()
+        staged_stimulus = StimulusEngine()
+
+        staged_emotions.restore_state(snapshot.get("emotions"))
+        staged_mood.restore_state(snapshot.get("mood"))
+        staged_stimulus.restore_state(snapshot.get("stimulus"))
+
+        self.emotions.restore_state(staged_emotions.export_state())
+        self.mood.restore_state(staged_mood.export_state())
+        self.stimulus.restore_state(staged_stimulus.export_state())
+        self.reconnection_active = reconnection_active
+
+    def _restore_runtime_state(self):
+        stored = self.triggers.storage.load_mind_state()
+        if stored is None:
+            return False
+
+        self._restore_runtime_snapshot(stored["snapshot"])
+        return True
+
+    def _persist_runtime_state(self, event_id=None, effect_id=None):
+        snapshot = self._export_runtime_state()
+        return self.triggers.storage.save_mind_state(
+            snapshot,
+            event_id=event_id,
+            effect_id=effect_id
+        )
 
     def start(self):
-        loader = PersonaLoader()
-        persona_data = loader.load()
+        with self._mind_state_lock:
+            if self._closed:
+                raise RuntimeError(
+                    "MindController is closed; create a new instance"
+                )
 
-        self.persona.load_data(persona_data)
-        self.persona.lock()
-        self.state.update("persona", persona_data)
-        self.state.update("emotions", self.emotions.get_emotions())
-        self.state.update("mood", self.mood.get_all())
+            if self.running:
+                return
 
-        self.running = True
+            try:
+                loader = PersonaLoader()
+                persona_data = loader.load()
 
-        print("ARTIFICIAL MIND: ONLINE")
-        print("PERSONA: LOADED")
-        print("EMOTIONS: INITIALIZED")
-        print("MOOD: INITIALIZED")
-        print("COGNITION: INITIALIZED")
-        print("STIMULUS: INITIALIZED")
+                self.persona.load_data(persona_data)
+                self.persona.lock()
+
+                restored = self._restore_runtime_state()
+                if not restored:
+                    if not self._persist_runtime_state():
+                        raise RuntimeError(
+                            "Failed to initialize persistent mind state"
+                        )
+
+                self.state.update("persona", persona_data)
+                self.state.update(
+                    "emotions", self.emotions.get_emotions()
+                )
+                self.state.update("mood", self.mood.get_all())
+
+                self.running = True
+
+            except Exception:
+                self.running = False
+                self.memory.close()
+                self._closed = True
+                raise
+
+            print("ARTIFICIAL MIND: ONLINE")
+            print("PERSONA: LOADED")
+            print("EMOTIONS: INITIALIZED")
+            print("MOOD: INITIALIZED")
+            print("COGNITION: INITIALIZED")
+            print("STIMULUS: INITIALIZED")
 
     def reduce_emotions(self, reductions):
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+
+            if self._state_transaction_depth > 0:
+                return self._reduce_emotions_impl(reductions)
+
+            self._restore_runtime_state()
+            self._state_transaction_depth += 1
+
+            try:
+                result = self._reduce_emotions_impl(reductions)
+
+                if not self._persist_runtime_state():
+                    self._restore_runtime_state()
+                    raise RuntimeError("Failed to persist emotion state")
+
+                return result
+
+            except Exception:
+                self._restore_runtime_state()
+                raise
+            finally:
+                self._state_transaction_depth -= 1
+
+    def _reduce_emotions_impl(self, reductions):
         for emotion, amount in reductions.items():
             current = self.emotions.state.get(emotion)
 
@@ -118,6 +240,32 @@ class MindController:
                 ]["intensity"] = round(new_intensity, 2)
 
     def apply_reconnection(self, plan):
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+
+            if self._state_transaction_depth > 0:
+                return self._apply_reconnection_impl(plan)
+
+            self._restore_runtime_state()
+            self._state_transaction_depth += 1
+
+            try:
+                result = self._apply_reconnection_impl(plan)
+
+                if not self._persist_runtime_state():
+                    self._restore_runtime_state()
+                    raise RuntimeError("Failed to persist reconnection state")
+
+                return result
+
+            except Exception:
+                self._restore_runtime_state()
+                raise
+            finally:
+                self._state_transaction_depth -= 1
+
+    def _apply_reconnection_impl(self, plan):
         for emotion, intensity in plan["emotions"].items():
             self.emotions.trigger(
                 emotion=emotion,
@@ -135,6 +283,35 @@ class MindController:
         return self.process_emotions()
 
     def advance_reconnection(self):
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+
+            if not self.reconnection_active:
+                return None
+
+            if self._state_transaction_depth > 0:
+                return self._advance_reconnection_impl()
+
+            self._restore_runtime_state()
+            self._state_transaction_depth += 1
+
+            try:
+                result = self._advance_reconnection_impl()
+
+                if not self._persist_runtime_state():
+                    self._restore_runtime_state()
+                    raise RuntimeError("Failed to persist reconnection state")
+
+                return result
+
+            except Exception:
+                self._restore_runtime_state()
+                raise
+            finally:
+                self._state_transaction_depth -= 1
+
+    def _advance_reconnection_impl(self):
         if not self.reconnection_active:
             return None
 
@@ -154,7 +331,74 @@ class MindController:
         relationship_impact=0, value_alignment=0, expected=True,
         controllability=50, facts=None, assumptions=None, options=None,
         stimulus_category=None, stimulus_type=None,
-        stimulus_intensity=50, target=None, rules=None
+        stimulus_intensity=50, target=None, rules=None,
+        event_id=None
+    ):
+        with self._mind_state_lock:
+            # Reconcile memory with the last committed snapshot before
+            # attempting this event. This also discards partial in-memory
+            # mutations left by a failed attempt.
+            self._restore_runtime_state()
+
+            if event_id is not None and self.triggers.storage.mind_effect_exists(
+                event_id, "process_event"
+            ):
+                return {
+                    "event_id": event_id,
+                    "duplicate": True,
+                    "state_restored": True
+                }
+
+            self._state_transaction_depth += 1
+            try:
+                result = self._process_event_impl(
+                    source=source,
+                    content=content,
+                    priority=priority,
+                    relevance=relevance,
+                    relationship_impact=relationship_impact,
+                    value_alignment=value_alignment,
+                    expected=expected,
+                    controllability=controllability,
+                    facts=facts,
+                    assumptions=assumptions,
+                    options=options,
+                    stimulus_category=stimulus_category,
+                    stimulus_type=stimulus_type,
+                    stimulus_intensity=stimulus_intensity,
+                    target=target,
+                    rules=rules,
+                    event_id=event_id
+                )
+
+                saved = self._persist_runtime_state(
+                    event_id=event_id,
+                    effect_id="process_event" if event_id is not None else None
+                )
+
+                if not saved:
+                    self._restore_runtime_state()
+                    return {
+                        "event_id": event_id,
+                        "duplicate": True,
+                        "state_restored": True
+                    }
+
+                return result
+
+            except Exception:
+                self._restore_runtime_state()
+                raise
+            finally:
+                self._state_transaction_depth -= 1
+
+    def _process_event_impl(
+        self, source, content, priority=50, relevance=50,
+        relationship_impact=0, value_alignment=0, expected=True,
+        controllability=50, facts=None, assumptions=None, options=None,
+        stimulus_category=None, stimulus_type=None,
+        stimulus_intensity=50, target=None, rules=None,
+        event_id=None
     ):
         if not self.running:
             raise RuntimeError("Mind is not running")
@@ -247,7 +491,8 @@ class MindController:
 
         learning_result = self.learning.recommend_behavior(
             event=event,
-            baseline_behavior=baseline_behavior
+            baseline_behavior=baseline_behavior,
+            event_id=event_id
         )
 
         if learning_result["learning_applied"]:
@@ -275,7 +520,8 @@ class MindController:
 
         communication_memory_id = self.memory.remember_communication(
             communication_result,
-            importance=appraisal_result.get("significance", 60)
+            importance=appraisal_result.get("significance", 60),
+            event_id=event_id
         )
 
         language_prompt = None
@@ -368,6 +614,31 @@ class MindController:
         return cognition_data
 
     def update_absence(self, now=None):
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+
+            self._restore_runtime_state()
+
+            self._state_transaction_depth += 1
+            try:
+                result = self._update_absence_impl(now=now)
+
+                if not self._persist_runtime_state():
+                    self._restore_runtime_state()
+                    raise RuntimeError(
+                        "Failed to persist absence state"
+                    )
+
+                return result
+
+            except Exception:
+                self._restore_runtime_state()
+                raise
+            finally:
+                self._state_transaction_depth -= 1
+
+    def _update_absence_impl(self, now=None):
         if not self.running:
             raise RuntimeError("Mind is not running")
 
@@ -414,6 +685,32 @@ class MindController:
         }
 
     def process_emotions(self):
+        with self._mind_state_lock:
+            if self._state_transaction_depth > 0:
+                return self._process_emotions_impl()
+
+            self._restore_runtime_state()
+            self._state_transaction_depth += 1
+
+            try:
+                result = self._process_emotions_impl()
+
+                if not self._persist_runtime_state():
+                    self._restore_runtime_state()
+                    raise RuntimeError(
+                        "Failed to persist emotion state"
+                    )
+
+                return result
+
+            except Exception:
+                self._restore_runtime_state()
+                raise
+
+            finally:
+                self._state_transaction_depth -= 1
+
+    def _process_emotions_impl(self):
         if not self.running:
             raise RuntimeError("Mind is not running")
 
@@ -446,10 +743,53 @@ class MindController:
         evidence=None,
         source="unknown",
         context=None,
-        importance=70
+        importance=70,
+        feedback_id=None
+    ):
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+
+            return self._evaluate_feedback_impl(
+                self_satisfaction=self_satisfaction,
+                decision_quality=decision_quality,
+                other_satisfaction=other_satisfaction,
+                self_confidence=self_confidence,
+                decision_confidence=decision_confidence,
+                other_confidence=other_confidence,
+                evidence_reliability=evidence_reliability,
+                reasons=reasons,
+                decision_reasons=decision_reasons,
+                evidence=evidence,
+                source=source,
+                context=context,
+                importance=importance,
+                feedback_id=feedback_id
+            )
+
+    def _evaluate_feedback_impl(
+        self,
+        self_satisfaction=None,
+        decision_quality=None,
+        other_satisfaction=None,
+        self_confidence=0,
+        decision_confidence=0,
+        other_confidence=0,
+        evidence_reliability=0,
+        reasons=None,
+        decision_reasons=None,
+        evidence=None,
+        source="unknown",
+        context=None,
+        importance=70,
+        feedback_id=None
     ):
         if not self.running:
             raise RuntimeError("Mind is not running")
+
+        if feedback_id is not None:
+            if not isinstance(feedback_id, str) or not feedback_id.strip():
+                raise ValueError("Invalid feedback ID")
 
         if context is None:
             feedback_context = {}
@@ -489,7 +829,8 @@ class MindController:
         memory_id = self.memory.remember_feedback(
             result,
             context=feedback_context,
-            importance=importance
+            importance=importance,
+            feedback_id=feedback_id
         )
 
         feedback_record = self.memory.recall_by_id(memory_id)
@@ -518,23 +859,51 @@ class MindController:
         return self.triggers.get_failed_events(limit)
 
     def retry_failed_trigger(self, event_id):
-        if not self.running:
-            raise RuntimeError("Mind is not running")
-        return self.triggers.retry_failed_event(event_id)
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
+            return self.triggers.retry_failed_event(event_id)
 
     def stop(self):
-        if not self.running:
-            return
-        self.running = False
-        self.memory.close()
-        self.triggers.storage.close()
-        print("ARTIFICIAL MIND: OFFLINE")
+        with self._mind_state_lock:
+            if self._closed:
+                return
+
+            was_running = self.running
+            self.running = False
+
+            self.memory.close()
+            self._closed = True
+
+            if was_running:
+                print("ARTIFICIAL MIND: OFFLINE")
 
     def update_state(self, section, data):
-        if not self.running:
-            raise RuntimeError("Mind is not running")
+        with self._mind_state_lock:
+            if not self.running:
+                raise RuntimeError("Mind is not running")
 
-        self.state.update(section, data)
+            if self._state_transaction_depth > 0:
+                self.state.update(section, data)
+                return
+
+            self._restore_runtime_state()
+            self._state_transaction_depth += 1
+
+            try:
+                self.state.update(section, data)
+
+                if not self._persist_runtime_state():
+                    self._restore_runtime_state()
+                    raise RuntimeError("Failed to persist mind state")
+
+            except Exception:
+                self._restore_runtime_state()
+                raise
+
+            finally:
+                self._state_transaction_depth -= 1
 
     def get_state(self):
-        return self.state.get_all()
+        with self._mind_state_lock:
+            return self.state.get_all()

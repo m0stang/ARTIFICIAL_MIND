@@ -184,6 +184,38 @@ class StimulusEngine:
 
         return deepcopy(stimulus)
 
+    def export_state(self):
+        return {
+            "last_stimulus": deepcopy(self.last_stimulus),
+            "history": deepcopy(self.history[-500:]),
+            "last_contact_at": (
+                self.last_contact_at.isoformat()
+                if self.last_contact_at is not None else None
+            )
+        }
+
+    def restore_state(self, data):
+        if not isinstance(data, dict):
+            raise ValueError("Invalid stimulus state")
+
+        history = data.get("history")
+        if not isinstance(history, list):
+            raise ValueError("Invalid stimulus history")
+
+        contact = data.get("last_contact_at")
+        restored_contact = None
+
+        if contact is not None:
+            if not isinstance(contact, str):
+                raise ValueError("Invalid last_contact_at")
+            restored_contact = datetime.fromisoformat(contact)
+
+        last_stimulus = data.get("last_stimulus")
+
+        self.last_stimulus = deepcopy(last_stimulus)
+        self.history = deepcopy(history[-500:])
+        self.last_contact_at = restored_contact
+
     def get_last(self):
         return deepcopy(self.last_stimulus)
 

@@ -1,4 +1,5 @@
 from copy import deepcopy
+import threading
 
 
 class SkillDevelopmentEngine:
@@ -25,6 +26,7 @@ class SkillDevelopmentEngine:
         self.minimum_confidence = minimum_confidence
         self.minimum_reliability = minimum_reliability
         self.skills = {}
+        self._lock = threading.RLock()
         self._load_skills()
 
     def _load_skills(self):
@@ -58,6 +60,12 @@ class SkillDevelopmentEngine:
                 }
 
     def develop_from_feedback(self, skill_name, feedback_record):
+        with self._lock:
+            return self._develop_from_feedback_locked(
+                skill_name, feedback_record
+            )
+
+    def _develop_from_feedback_locked(self, skill_name, feedback_record):
         if skill_name not in self.DEFAULT_SKILLS:
             raise ValueError("Unknown skill")
 
@@ -176,12 +184,21 @@ class SkillDevelopmentEngine:
         updated["evidence_weight"] = new_weight
         updated["evidence_ids"].append(feedback_id)
 
-        self.memory.remember(
+        _, inserted = self.memory.remember_once(
             memory_type="skill_development",
             content=updated,
+            idempotency_key=(
+                f"skill:{skill_name}:feedback:{feedback_id}"
+            ),
             context={"feedback_id": feedback_id},
             importance=70
         )
+
+        if not inserted:
+            return {
+                "updated": False,
+                "reason": "Duplicate feedback ignored"
+            }
 
         self.skills[skill_name] = updated
 

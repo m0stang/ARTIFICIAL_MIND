@@ -19,16 +19,28 @@ class ModelLoader:
 
         payload = {
             "messages": [
-                {"role": "system", "content": system_prompt},
+                {
+                    "role": "system",
+                    "content": system_prompt
+                    + "\n\nRespond directly in natural English. "
+                    + "Do not include internal reasoning in your response."
+                },
                 {"role": "user", "content": user_prompt}
             ],
             "temperature": 0.7,
-            "max_tokens": 256
+            "max_tokens": 384,
+            "chat_template_kwargs": {
+                "enable_thinking": False
+            }
         }
 
         request = Request(
             self.base_url + "/v1/chat/completions",
-            data=json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+            data=json.dumps(
+                payload,
+                ensure_ascii=False,
+                separators=(",", ":")
+            ).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST"
         )
@@ -36,10 +48,18 @@ class ModelLoader:
         with urlopen(request, timeout=self.timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
 
-        text = result["choices"][0]["message"]["content"].strip()
+        choice = result["choices"][0]
+        message = choice["message"]
+
+        text = (message.get("content") or "").strip()
+
+        if not text:
+            text = (message.get("reasoning_content") or "").strip()
 
         return {
-            "ok": True,
+            "ok": bool(text),
             "text": text,
-            "model": result.get("model")
+            "model": result.get("model"),
+            "finish_reason": choice.get("finish_reason"),
+            "error": None if text else "Model returned empty content"
         }

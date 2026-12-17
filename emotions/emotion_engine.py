@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import datetime
 from emotions.emotion_state import EmotionState
 from emotions.emotion_dynamics import EmotionDynamics
@@ -108,6 +109,24 @@ class EmotionEngine:
                 self.state.deactivate(emotion)
 
         return effects
+
+    def export_state(self):
+        return {
+            "state": self.state.export_state(),
+            "last_interaction_at": self.last_interaction_at.isoformat()
+        }
+
+    def restore_state(self, data):
+        if not isinstance(data, dict):
+            raise ValueError("Invalid emotion engine state")
+
+        timestamp = data.get("last_interaction_at")
+        if not isinstance(timestamp, str):
+            raise ValueError("Invalid last_interaction_at")
+
+        restored_time = datetime.fromisoformat(timestamp)
+        self.state.restore_state(data.get("state"))
+        self.last_interaction_at = restored_time
 
     def get_emotions(self):
         return self.state.get_all()

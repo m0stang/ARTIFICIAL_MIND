@@ -21,6 +21,22 @@ class MemoryEngine:
             importance=importance
         )
 
+    def remember_once(
+        self,
+        memory_type,
+        content,
+        idempotency_key,
+        context=None,
+        importance=50
+    ):
+        return self.storage.save_once(
+            memory_type=memory_type,
+            content=content,
+            idempotency_key=idempotency_key,
+            context=context,
+            importance=importance
+        )
+
     def recall(
         self,
         query=None,
@@ -43,7 +59,8 @@ class MemoryEngine:
         self,
         communication_result,
         outcome=None,
-        importance=60
+        importance=60,
+        event_id=None
     ):
         if not isinstance(communication_result, dict):
             raise TypeError("Communication result must be a dictionary")
@@ -60,6 +77,19 @@ class MemoryEngine:
             "event": communication_result.get("event"),
             "emotional_context": communication_result.get("context")
         }
+
+        if event_id is not None:
+            if not isinstance(event_id, str) or not event_id.strip():
+                raise ValueError("Invalid event ID")
+
+            memory_id, _ = self.remember_once(
+                memory_type="communication",
+                content=content,
+                context=context,
+                importance=importance,
+                idempotency_key=f"communication:{event_id}"
+            )
+            return memory_id
 
         return self.remember(
             memory_type="communication",
@@ -97,7 +127,8 @@ class MemoryEngine:
         self,
         feedback_result,
         context=None,
-        importance=70
+        importance=70,
+        feedback_id=None
     ):
         if not isinstance(feedback_result, dict):
             raise TypeError("Feedback result must be a dictionary")
@@ -107,6 +138,19 @@ class MemoryEngine:
 
         if not isinstance(context, dict):
             raise TypeError("Feedback context must be a dictionary")
+
+        if feedback_id is not None:
+            if not isinstance(feedback_id, str) or not feedback_id.strip():
+                raise ValueError("Invalid feedback ID")
+
+            memory_id, _ = self.remember_once(
+                memory_type="feedback",
+                content=feedback_result,
+                idempotency_key=f"feedback:{feedback_id}",
+                context=context,
+                importance=importance
+            )
+            return memory_id
 
         return self.remember(
             memory_type="feedback",
