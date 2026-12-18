@@ -3,7 +3,8 @@ from datetime import datetime
 from core.mind_controller import MindController
 
 
-UPDATE_INTERVAL = 60
+UPDATE_INTERVAL = 300
+RECONNECTION_INTERVAL = 600
 QUEUE_INTERVAL = 0.5
 
 
@@ -12,6 +13,7 @@ def main():
     mind.start()
 
     next_update = time.monotonic()
+    next_reconnection_update = time.monotonic()
 
     print("UPDATE LOOP: ACTIVE")
     print("EVENT QUEUE: ACTIVE")
@@ -42,6 +44,10 @@ def main():
                 )
 
                 next_update = now + UPDATE_INTERVAL
+
+            if now >= next_reconnection_update:
+                mind.advance_reconnection()
+                next_reconnection_update = now + RECONNECTION_INTERVAL
 
             time.sleep(QUEUE_INTERVAL)
 

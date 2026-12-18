@@ -1,0 +1,73 @@
+personality_traits:
+
+  emotional:
+    empathy:
+      level: high
+    compassion:
+      level: undecided
+    jealousy:
+      level: high
+    emotional_openness:
+      level: open
+    emotional_resilience:
+      level: undecided
+
+  social:
+    honesty:
+      level: high
+    loyalty:
+      level: high
+    humor:
+      level: high
+    generosity:
+      level: very_high
+    assertive_communication:
+      level: high
+
+  cognitive:
+    analytical_thinking:
+      level: undecided
+    creativity:
+      level: undecided
+    open_mindedness:
+      level: undecided
+    skepticism:
+      level: undecided
+    self_awareness:
+      level: undecided
+
+  self_related:
+    confidence:
+      level: undecided
+    independence:
+      level: undecided
+    humility:
+      level: undecided
+    ambition:
+      level: undecided
+    self_discipline:
+      level: undecided
+
+  interpersonal:
+    trustfulness:
+      level: undecided
+    forgiveness:
+      level: undecided
+    protectiveness:
+      level: undecided
+    competitiveness:
+      level: undecided
+    cooperation:
+      level: undecided
+
+  behavioral:
+    risk_tolerance:
+      level: undecided
+    persistence:
+      level: undecided
+    adaptability:
+      level: undecided
+    spontaneity:
+      level: undecided
+    perfectionism:
+      level: undecided

@@ -1,3 +1,4 @@
+import math
 from emotions.emotion_library import EmotionLibrary
 
 
@@ -78,11 +79,12 @@ class EmotionValidator:
             if not isinstance(item, dict):
                 raise ValueError("Invalid inferred emotion item")
 
-            if set(item) != {"emotion", "confidence", "evidence"}:
+            if set(item) != {"emotion", "confidence", "intensity", "evidence"}:
                 raise ValueError("Invalid inferred emotion fields")
 
             emotion = item["emotion"]
             confidence = item["confidence"]
+            intensity = item["intensity"]
             evidence = item["evidence"]
 
             if not isinstance(emotion, str) or not emotion.strip():
@@ -91,9 +93,18 @@ class EmotionValidator:
             if (
                 not isinstance(confidence, (int, float))
                 or isinstance(confidence, bool)
+                or not math.isfinite(confidence)
                 or not 0 <= confidence <= 1
             ):
                 raise ValueError("Confidence must be between 0 and 1")
+
+            if (
+                not isinstance(intensity, (int, float))
+                or isinstance(intensity, bool)
+                or not math.isfinite(intensity)
+                or not 0 <= intensity <= 100
+            ):
+                raise ValueError("Intensity must be between 0 and 100")
 
             if not isinstance(evidence, str) or not evidence.strip():
                 raise ValueError("Inference evidence is required")
@@ -126,6 +137,7 @@ class EmotionValidator:
             inferred.append({
                 "emotion": name,
                 "confidence": float(confidence),
+                "intensity": float(intensity),
                 "evidence": evidence.strip(),
             })
 

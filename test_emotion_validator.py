@@ -44,6 +44,7 @@ class TestEmotionValidator(unittest.TestCase):
         data["inferred_emotions"] = [{
             "emotion": "ANGER",
             "confidence": 0.9,
+            "intensity": 50,
             "evidence": "Explicitly stated."
         }]
 
@@ -57,6 +58,7 @@ class TestEmotionValidator(unittest.TestCase):
         item = {
             "emotion": "sadness",
             "confidence": 0.7,
+            "intensity": 50,
             "evidence": "Possible evidence."
         }
         data["inferred_emotions"] = [item, item.copy()]
@@ -71,6 +73,7 @@ class TestEmotionValidator(unittest.TestCase):
         data["inferred_emotions"] = [{
             "emotion": "disappointment",
             "confidence": 0.8,
+            "intensity": 50,
             "evidence": "Possible evidence."
         }]
 
@@ -84,6 +87,7 @@ class TestEmotionValidator(unittest.TestCase):
         data["inferred_emotions"] = [{
             "emotion": "sadness",
             "confidence": 80,
+            "intensity": 50,
             "evidence": "Test evidence."
         }]
 
@@ -188,12 +192,13 @@ class TestEmotionValidator(unittest.TestCase):
 
 
     def test_rejects_missing_inferred_fields(self):
-        for field in ["emotion", "confidence", "evidence"]:
+        for field in ["emotion", "confidence", "intensity", "evidence"]:
             with self.subTest(field=field):
                 data = self.make_analysis()
                 item = {
                     "emotion": "sadness",
                     "confidence": 0.8,
+                    "intensity": 50,
                     "evidence": "The person described sadness"
                 }
                 del item[field]
@@ -207,6 +212,7 @@ class TestEmotionValidator(unittest.TestCase):
         data["inferred_emotions"] = [{
             "emotion": "sadness",
             "confidence": 0.8,
+            "intensity": 50,
             "evidence": "The person described sadness",
             "extra": "unexpected"
         }]
@@ -221,6 +227,7 @@ class TestEmotionValidator(unittest.TestCase):
                 data["inferred_emotions"] = [{
                     "emotion": "sadness",
                     "confidence": value,
+                    "intensity": 50,
                     "evidence": "The person described sadness"
                 }]
                 with self.assertRaises(ValueError):
@@ -234,11 +241,26 @@ class TestEmotionValidator(unittest.TestCase):
                 data["inferred_emotions"] = [{
                     "emotion": "sadness",
                     "confidence": value,
+                    "intensity": 50,
                     "evidence": "The person described sadness"
                 }]
                 with self.assertRaises(ValueError):
                     self.validator.validate(data)
 
+
+    def test_rejects_invalid_intensity(self):
+        for value in [-0.1, 100.1, float("nan"), float("inf"),
+                      float("-inf"), True, False, "50", None]:
+            with self.subTest(value=value):
+                data = self.make_analysis()
+                data["inferred_emotions"] = [{
+                    "emotion": "sadness",
+                    "confidence": 0.8,
+                    "intensity": value,
+                    "evidence": "Test evidence"
+                }]
+                with self.assertRaises(ValueError):
+                    self.validator.validate(data)
 
     def test_rejects_empty_evidence(self):
         for evidence in ["", "   "]:
@@ -247,6 +269,7 @@ class TestEmotionValidator(unittest.TestCase):
                 data["inferred_emotions"] = [{
                     "emotion": "sadness",
                     "confidence": 0.8,
+                    "intensity": 50,
                     "evidence": evidence
                 }]
                 with self.assertRaises(ValueError):
@@ -301,6 +324,7 @@ class TestEmotionValidator(unittest.TestCase):
                 data["inferred_emotions"] = [{
                     "emotion": value,
                     "confidence": 0.8,
+                    "intensity": 50,
                     "evidence": "Some evidence"
                 }]
 

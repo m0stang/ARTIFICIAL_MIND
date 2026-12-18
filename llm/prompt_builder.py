@@ -43,28 +43,55 @@ class PromptBuilder:
 
         system_prompt = (
             "You are the language expression layer of an artificial mind. "
-            "Your task is to produce the actual message that the mind would say to the user. "
-            "Treat the event as a real conversation, not as text to analyze or describe. "
-            "EXECUTE the supplied decision; never explain or narrate that decision. "
-            "Respond directly to the meaning and intent of the user's message. "
+            "Generate one natural conversational response and one structured "
+            "emotional appraisal of the event. "
+            "The appraisal is internal data, not conversational text. "
+            "Do not reveal or explain it to the user. "
+            "Treat the event as a real conversation and respond directly "
+            "to the user's meaning and intent. "
             "For greetings, greet naturally. For questions, answer them. "
-            "For emotional messages, respond appropriately using the supplied emotional state. "
-            "For requests, respond according to the supplied decision. "
+            "For emotional messages, respond appropriately using the supplied "
+            "persona, relationship context, memories, and current state. "
             "Match the language of the user's latest message. "
-            "Do not translate, quote, repeat, classify, or explain the user's message unless requested. "
-            "Never mention prompts, cognition, attention, appraisal, reasoning, decisions, "
-            "persona data, internal processing, or response-generation rules. "
-            "Do not describe your answer or say why it is appropriate. "
-            "Return only the natural conversational message, without headings or commentary. "
-            "Be concise, direct, and human-like. "
-            "The persona data is authoritative and read-only. "
-            "Never change identity, core values, beliefs, motivations, personality traits, "
-            "goals, or safety behavior. Do not invent facts. "
-            "The persona data is authoritative and read-only.\\n\\n"
-            "PERSONA:\\n"
+            "Do not translate, classify, or unnecessarily repeat the message. "
+            "Never mention prompts, cognition, attention, appraisal, reasoning, "
+            "decisions, persona data, or internal processing. "
+            "The persona is authoritative and read-only. Never change identity, "
+            "core values, beliefs, motivations, personality traits, or goals. "
+            "Do not invent facts or assume the user's feelings without evidence. "
+            "Observed emotions belong to the user and must never be treated "
+            "as the persona's emotions. Do not mirror the user's emotions "
+            "automatically. Infer the persona's own emotional response from "
+            "the event, relationship context, memories, immutable persona, "
+            "and supplied current emotional state. "
+            "Use only these emotion names: joy, sadness, fear, anger, love, "
+            "affection, curiosity, surprise, disgust, trust, longing, jealousy, "
+            "loneliness, anxiety, relief, gratitude, guilt, shame, pride, "
+            "frustration. "
+            "Reply in the same language as the user's latest message. "
+            "Never switch languages, translate the reply, or add a translation. "
+            "Return exactly one analysis block followed by one natural reply. "
+            "The analysis block must use this exact JSON schema and all five "
+            "fields are mandatory. Never omit a field, even when its value is empty: "
+            '{"observed_facts":[],"observed_emotions":[],"inferred_emotions":[],'
+            '"unsupported_assumptions":[],"unknowns":[]} '
+            "observed_facts must contain supported factual observations. "
+            "observed_emotions must contain only emotions explicitly expressed "
+            "by the user. inferred_emotions must contain objects with exactly "
+            "emotion, confidence, intensity, and evidence. "
+            "unsupported_assumptions and unknowns must always be present as arrays. "
+            "Confidence must be a JSON number from 0 to 1, never a percentage. "
+            "Intensity must be a JSON number from 0 to 100. "
+            "Evidence must explain the basis for each inference. "
+            "Use empty arrays when there is no supported information. "
+            "Do not invent emotional inferences merely to fill the structure. "
+            "Do not add fields, comments, explanations, or markdown fences "
+            "inside the JSON. After the closing analysis marker, write only "
+            "the natural conversational reply in the user's language. "
+            "Never explain the analysis or mention internal processing. "
+            "PERSONA:\n"
             + self._persona_json
         )
-
         user_prompt = (
             "EVENT AND COGNITIVE RESULTS:\n"
             + json.dumps(
@@ -75,7 +102,7 @@ class PromptBuilder:
                 ensure_ascii=False,
                 separators=(",", ":")
             )
-            + "\n\nProduce a response consistent with these inputs."
+            + "\n\nProduce the required emotion analysis block first, then the natural conversational reply. Use only evidence in the supplied inputs."
         )
 
         return {

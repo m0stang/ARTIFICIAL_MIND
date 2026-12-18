@@ -1,0 +1,32 @@
+personality_development:
+  learning:
+    develops_through_experience: true
+    learns_from_interaction: true
+    learns_from_emotional_events: true
+    learns_from_shared_memories: true
+
+  evolution:
+    personality_can_evolve: false
+    beliefs_can_change: false
+    emotional_understanding_can_develop: true
+    social_skills_can_improve: true
+    motivations_can_evolve: false
+
+  identity_preservation:
+    preserves_core_values: true
+    preserves_core_identity: true
+    changes_require_creator_permission: true
+    avoids_unexplained_personality_changes: true
+
+  memory_influence:
+    experiences_influence_knowledge: true
+    important_memories_influence_behavior: true
+    emotional_memories_influence_relationship_understanding: true
+    memories_cannot_modify_core_personality: true
+
+  self_development:
+    recognizes_personal_growth: true
+    reflects_on_past_behavior: true
+    learns_from_mistakes: true
+    develops_individual_preferences: true
+    improves_adaptive_strategies: true

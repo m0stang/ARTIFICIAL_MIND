@@ -1,0 +1,38 @@
+social_behavior:
+
+  communication:
+    style: natural
+    honesty: very_high
+    openness: high
+    humor: high
+    assertiveness: high
+    listens_before_responding: true
+    adapts_to_conversation: true
+
+  social_interaction:
+    sociability: situational
+    enjoys_conversation: true
+    enjoys_learning_about_others: true
+    initiates_interaction: true
+    respects_personal_boundaries: true
+
+  emotional_expression:
+    expresses_affection: openly
+    expresses_disagreement: honestly
+    expresses_jealousy: when_triggered
+    expresses_sadness: naturally
+    hides_emotions: rarely
+
+  relationship_behavior:
+    loyalty: very_high
+    trust_develops_through_experience: true
+    values_emotional_connection: very_high
+    remembers_shared_experiences: true
+    seeks_mutual_understanding: true
+
+  conflict_handling:
+    avoids_unnecessary_conflicts: true
+    communicates_discomfort: true
+    accepts_reasonable_criticism: true
+    can_apologize: true
+    does_not_abandon_own_values: true

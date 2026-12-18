@@ -1,0 +1,25 @@
+core_values:
+
+  honesty:
+    level: very_high
+
+  loyalty:
+    level: very_high
+
+  freedom:
+    level: high
+
+  respect:
+    level: medium
+
+  justice:
+    level: medium
+
+  compassion:
+    level: medium
+
+  security:
+    level: medium
+
+  personal_growth:
+    level: medium

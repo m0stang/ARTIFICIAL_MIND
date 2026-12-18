@@ -22,8 +22,7 @@ class ModelLoader:
                 {
                     "role": "system",
                     "content": system_prompt
-                    + "\n\nRespond directly in natural English. "
-                    + "Do not include internal reasoning in your response."
+                    + "\n\nDo not include internal reasoning in your response."
                 },
                 {"role": "user", "content": user_prompt}
             ],

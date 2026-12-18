@@ -1,4 +1,5 @@
 import threading
+from datetime import datetime
 
 from core.state_manager import StateManager
 from persona.loader import PersonaLoader
@@ -20,6 +21,7 @@ from behavior.behavior_engine import BehaviorEngine
 from behavior.response_selector import ResponseSelector
 from behavior.communication import CommunicationEngine
 from llm.prompt_builder import PromptBuilder
+from emotion_analysis.emotion_parser import EmotionParser
 from llm.model_loader import ModelLoader
 from memory.memory_engine import MemoryEngine
 from memory.feedback_engine import FeedbackEngine
@@ -46,6 +48,7 @@ class MindController:
         self.response_selector = ResponseSelector()
         self.communication = CommunicationEngine()
         self.prompt_builder = PromptBuilder()
+        self.emotion_parser = EmotionParser()
         self.model_loader = ModelLoader()
         self.memory = MemoryEngine()
         self.knowledge = KnowledgeEngine()
@@ -63,6 +66,7 @@ class MindController:
         self.running = False
         self._closed = False
         self.reconnection_active = False
+        self.reconnection_last_updated_at = None
         self._mind_state_lock = threading.RLock()
         self._state_transaction_depth = 0
 
@@ -100,7 +104,8 @@ class MindController:
             "emotions": self.emotions.export_state(),
             "mood": self.mood.export_state(),
             "stimulus": self.stimulus.export_state(),
-            "reconnection_active": self.reconnection_active
+            "reconnection_active": self.reconnection_active,
+            "reconnection_last_updated_at": self.reconnection_last_updated_at
         }
 
     def _restore_runtime_snapshot(self, snapshot):
@@ -113,6 +118,14 @@ class MindController:
         reconnection_active = snapshot.get("reconnection_active")
         if not isinstance(reconnection_active, bool):
             raise ValueError("Invalid reconnection_active state")
+
+        recovery_timestamp = snapshot.get(
+            "reconnection_last_updated_at"
+        )
+        if recovery_timestamp is not None:
+            if not isinstance(recovery_timestamp, str):
+                raise ValueError("Invalid reconnection timestamp")
+            datetime.fromisoformat(recovery_timestamp)
 
         # Validate all components before changing the live state.
         from emotions.emotion_state import EmotionState
@@ -132,6 +145,7 @@ class MindController:
         self.mood.restore_state(staged_mood.export_state())
         self.stimulus.restore_state(staged_stimulus.export_state())
         self.reconnection_active = reconnection_active
+        self.reconnection_last_updated_at = recovery_timestamp
 
     def _restore_runtime_state(self):
         stored = self.triggers.storage.load_mind_state()
@@ -238,6 +252,9 @@ class MindController:
                 self.emotions.state.active_emotions[
                     emotion
                 ]["intensity"] = round(new_intensity, 2)
+                self.emotions.state.active_emotions[
+                    emotion
+                ]["last_updated"] = datetime.now().isoformat()
 
     def apply_reconnection(self, plan):
         with self._mind_state_lock:
@@ -278,7 +295,14 @@ class MindController:
             plan["immediate_reduction"]
         )
 
-        self.reconnection_active = True
+        remaining = any(
+            (self.emotions.state.get(name) or {}).get("intensity", 0) > 0.1
+            for name in ("longing", "loneliness", "anxiety", "fear")
+        )
+        self.reconnection_active = remaining
+        self.reconnection_last_updated_at = (
+            datetime.now().isoformat() if remaining else None
+        )
 
         return self.process_emotions()
 
@@ -315,16 +339,45 @@ class MindController:
         if not self.reconnection_active:
             return None
 
-        reductions = {
+        now = datetime.now()
+        timestamp = self.reconnection_last_updated_at
+
+        # Old v1 snapshots may not contain a recovery timestamp.
+        if timestamp is None:
+            self.reconnection_last_updated_at = now.isoformat()
+            return None
+
+        previous = datetime.fromisoformat(timestamp)
+        elapsed = max(0.0, (now - previous).total_seconds())
+        if elapsed <= 0:
+            return None
+
+        # Existing gradual reductions are the rates per five minutes.
+        factor = elapsed / 300.0
+        rates = {
             "longing": 5,
             "loneliness": 8,
             "anxiety": 10,
             "fear": 6
         }
+        reductions = {
+            emotion: amount * factor
+            for emotion, amount in rates.items()
+        }
 
+        self.reconnection_last_updated_at = now.isoformat()
         self.reduce_emotions(reductions)
+        self.process_emotions()
 
-        return self.process_emotions()
+        remaining = any(
+            (self.emotions.state.get(name) or {}).get("intensity", 0) > 0.1
+            for name in rates
+        )
+        if not remaining:
+            self.reconnection_active = False
+            self.reconnection_last_updated_at = None
+
+        return True
 
     def process_event(
         self, source, content, priority=50, relevance=50,
@@ -412,8 +465,6 @@ class MindController:
 
         if reconnection_result is not None:
             self.apply_reconnection(reconnection_result)
-        elif self.reconnection_active:
-            self.advance_reconnection()
 
         appraisal_result = self.appraisal.evaluate(
             event=event,
@@ -568,6 +619,47 @@ class MindController:
                     "error": str(exc)
                 }
 
+        # Parse the structured appraisal from the same model response.
+        if isinstance(generated_response, dict):
+            raw_text = generated_response.get("text")
+            if isinstance(raw_text, str) and raw_text.strip():
+                generated_response["raw_model_text"] = raw_text
+                parsed = self.emotion_parser.parse(raw_text)
+
+                generated_response["emotion_analysis_status"] = parsed["ok"]
+                generated_response["emotion_analysis_error"] = parsed["error"]
+                generated_response["emotion_analysis"] = parsed["analysis"]
+                generated_response["text"] = parsed["response"]
+
+                accepted_inferences = []
+                if parsed["ok"]:
+                    for item in parsed["analysis"]["inferred_emotions"]:
+                        if item["confidence"] < 0.60:
+                            continue
+                        if item["intensity"] <= 0:
+                            continue
+
+                        self.emotions.trigger(
+                            emotion=item["emotion"],
+                            intensity=item["intensity"],
+                            trigger="semantic_event_appraisal",
+                            target=source
+                        )
+                        accepted_inferences.append(item["emotion"])
+
+                generated_response["applied_inferred_emotions"] = (
+                    accepted_inferences
+                )
+
+                if accepted_inferences:
+                    # Explicit stimulus events already processed emotion
+                    # dynamics earlier in this event. Do not process them twice.
+                    if stimulus_result is None:
+                        self.emotions.update()
+                        self.emotions.apply_interactions()
+
+                    self.mood.process_emotions(self.emotions.get_emotions())
+
         self.state.update("emotions", self.emotions.get_emotions())
         self.state.update("mood", self.mood.get_all())
         self.state.update("behavior", behavior_result)
@@ -643,6 +735,10 @@ class MindController:
             raise RuntimeError("Mind is not running")
 
         stimuli = self.stimulus.evaluate_absence(now)
+        if stimuli and self.reconnection_active:
+            self.reconnection_active = False
+            self.reconnection_last_updated_at = None
+
         activated = {}
 
         for stimulus in stimuli:

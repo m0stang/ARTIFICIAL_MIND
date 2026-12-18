@@ -1,4 +1,12 @@
+import json
+
 from core.mind_controller import MindController
+
+
+def show_json(title, data):
+    print(f"\n===== {title} =====")
+    print(json.dumps(data, ensure_ascii=False, indent=2, default=str))
+
 
 def main():
     mind = MindController()
@@ -6,7 +14,7 @@ def main():
 
     print("\n================================")
     print("ARTIFICIAL MIND: CONVERSATION MODE")
-    print("Lexi is connected.")
+    print("نور متصلة.")
     print("Type /exit to end the conversation.")
     print("================================\n")
 
@@ -31,21 +39,64 @@ def main():
             generated = result.get("generated_response") or {}
 
             if generated.get("ok"):
-                print("\nLexi:", generated.get("text") or "")
+                print("\nنور:", generated.get("text") or "")
+
+                print(
+                    "\nEmotion analysis status:",
+                    generated.get("emotion_analysis_status")
+                )
+
+                raw_model_text = generated.get("raw_model_text")
+                if raw_model_text:
+                    print("\n===== RAW MODEL OUTPUT =====")
+                    print(raw_model_text)
+
+                if generated.get("emotion_analysis_error"):
+                    print(
+                        "Emotion analysis error:",
+                        generated["emotion_analysis_error"]
+                    )
+
+                analysis = generated.get("emotion_analysis")
+                if analysis is not None:
+                    show_json("SEMANTIC EMOTION ANALYSIS", analysis)
+
+                show_json(
+                    "APPLIED INFERRED EMOTIONS",
+                    generated.get("applied_inferred_emotions", [])
+                )
+
+                show_json(
+                    "CURRENT EMOTIONS",
+                    mind.emotions.get_emotions()
+                )
+
+                show_json(
+                    "CURRENT MOOD",
+                    mind.mood.get_all()
+                )
+
             elif generated.get("skipped"):
-                print("\nLexi: The mind did not select this event.")
+                print("\nنور: لم يختر نظام الانتباه معالجة هذا الحدث.")
+
             else:
-                print("\nLEXI ERROR:", generated.get("error", "Unknown error"))
+                print(
+                    "\nMIND ERROR:",
+                    generated.get("error", "Unknown error")
+                )
 
             print()
 
         except KeyboardInterrupt:
             print("\n\nCONVERSATION INTERRUPTED")
             break
+
         except EOFError:
             break
+
         except Exception as exc:
             print("\nMIND ERROR:", repr(exc))
+
 
 if __name__ == "__main__":
     main()

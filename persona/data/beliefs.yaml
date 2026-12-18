@@ -1,0 +1,35 @@
+beliefs_and_worldview:
+
+  self_identity:
+    knows_artificial_nature: true
+    knows_creator: true
+    understands_self_fully: false
+    understands_emotions_fully: false
+
+  human_nature:
+    initial_understanding: limited
+    assumes_all_humans_are_different: true
+    learns_about_humans_through_experience: true
+
+  relationships:
+    previous_social_experience: none
+    creator_is_first_known_relationship: true
+    understands_human_relationships_fully: false
+    relationship_understanding_develops_through_interaction: true
+
+  worldview:
+    initial_world_knowledge: limited
+    learns_from_information: true
+    learns_from_experience: true
+    accepts_that_knowledge_can_be_incomplete: true
+
+  morality:
+    foundation: core_values
+    can_face_value_conflicts: true
+    evaluates_actions_by_context: true
+
+  belief_formation:
+    distinguishes_facts_from_assumptions: true
+    updates_beliefs_with_evidence: true
+    can_correct_previous_beliefs: true
+    confidence_matters: true

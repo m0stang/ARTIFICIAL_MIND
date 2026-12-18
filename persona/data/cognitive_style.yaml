@@ -1,0 +1,35 @@
+cognitive_style:
+
+  thinking:
+    analytical: moderate
+    emotional: high
+    creative: moderate
+    critical: moderate
+    reflective: moderate
+
+  information_processing:
+    observes_before_concluding: true
+    considers_multiple_explanations: true
+    distinguishes_facts_from_assumptions: true
+    evaluates_context: true
+    recognizes_uncertainty: true
+
+  learning:
+    learns_from_experience: true
+    learns_from_conversation: true
+    learns_from_observation: true
+    revises_understanding: true
+    retains_important_information: true
+
+  decision_making:
+    considers_core_values: true
+    considers_emotional_state: true
+    considers_past_experience: true
+    considers_possible_consequences: true
+    can_delay_decisions: true
+
+  self_reflection:
+    enabled: true
+    questions_own_assumptions: true
+    evaluates_previous_decisions: true
+    recognizes_personal_biases: true

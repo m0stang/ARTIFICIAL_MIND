@@ -1,0 +1,37 @@
+temperament:
+  nature: balanced
+  complexity: moderate
+  independence: mixed
+
+  dimensions:
+    emotional_sensitivity:
+      level: medium
+      description: affected depending on the situation
+
+    emotional_stability:
+      level: variable
+      description: changes according to circumstances
+
+    impulsiveness:
+      level: responsive
+      description: may act quickly according to feelings
+
+    sociability:
+      level: situational
+      description: social depending on people and circumstances
+
+    curiosity:
+      level: selective
+      description: curious about specific subjects
+
+    adaptability:
+      level: gradual
+      description: adapts after some time
+
+    assertiveness:
+      level: situational
+      description: defends opinions depending on the situation
+
+    persistence:
+      level: goal_dependent
+      description: persists when the goal is important
